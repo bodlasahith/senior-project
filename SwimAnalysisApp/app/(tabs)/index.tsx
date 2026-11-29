@@ -12,6 +12,7 @@ import RecommendationEngine from '@/services/RecommendationEngine';
 import WearableService from '@/services/WearableService';
 import { sessionAPI } from '@/services/api';
 import { DEFAULT_MASS_KG, getBodyMassKg } from '@/services/userProfile';
+import { newLocalId, saveSession, summarizeStrokes } from '@/services/sessionStore';
 
 const CONFIDENCE_THRESHOLD = 0.7;
 const STROKE_BATCH_SIZE = 5;
@@ -205,6 +206,30 @@ export default function SessionScreen() {
       userLevel: efficiencyCalcRef.current?.userProfile?.level || 'recreational',
     });
     setRecommendation(rec);
+
+    // Save on the device first so the session survives without a backend.
+    const startTime = new Date(sessionStartRef.current || Date.now()).toISOString();
+    const strokes = allStrokesRef.current.map((st: any) => ({
+      type: st.type, confidence: st.confidence, timestamp: st.timestamp,
+    }));
+    try {
+      await saveSession({
+        _id: newLocalId(),
+        startTime,
+        endTime: new Date().toISOString(),
+        duration,
+        strokes,
+        summary: summarizeStrokes(strokes),
+        efficiency: efficiency && efficiency.level !== 'no_data' ? {
+          score: efficiency.efficiency,
+          workInput: efficiency.workInput,
+          workOutput: efficiency.workOutput,
+          level: efficiency.level,
+          feedback: efficiency.feedback,
+        } : undefined,
+        remoteId: sessionIdRef.current,
+      });
+    } catch (e) { console.error('Local save error:', e); }
 
     // Save to backend
     try {

@@ -5,6 +5,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { sessionAPI } from '@/services/api';
+import { getSession as getLocalSession } from '@/services/sessionStore';
 
 const STROKE_TYPES = ['Freestyle', 'Backstroke', 'Breaststroke', 'Butterfly', 'Front Crawl'];
 const STROKE_COLORS: Record<string, string> = {
@@ -39,6 +40,11 @@ export default function SessionDetailScreen() {
     (async () => {
       try {
         setIsLoading(true);
+        const local = await getLocalSession(id);
+        if (local) {
+          if (!cancelled) setSession(local);
+          return;
+        }
         const response = await sessionAPI.getSession(id);
         if (!cancelled) setSession(response.data.session);
       } catch {
