@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { sessionAPI } from '@/services/api';
+import { computeAnalytics, listSessions } from '@/services/sessionStore';
 
 export default function HistoryScreen() {
   const insets = useSafeAreaInsets();
@@ -14,25 +14,24 @@ export default function HistoryScreen() {
   const [sessions, setSessions] = useState<any[]>([]);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    loadHistory();
-  }, []);
+  // Reload whenever the tab gains focus so a just-finished session shows up.
+  useFocusEffect(
+    useCallback(() => {
+      loadHistory();
+    }, [])
+  );
 
   const loadHistory = async () => {
     try {
       setIsLoading(true);
       setError(null);
 
-      const [analyticsResponse, sessionsResponse] = await Promise.all([
-        sessionAPI.getAnalytics(30),
-        sessionAPI.getSessions(10, 0),
-      ]);
-
-      setAnalytics(analyticsResponse.data.analytics);
-      setSessions(sessionsResponse.data.sessions || []);
+      const local = await listSessions();
+      setAnalytics(computeAnalytics(local, 30));
+      setSessions(local.slice(0, 20));
     } catch (err) {
       console.error('History load error:', err);
-      setError('Unable to load history. Check backend connection.');
+      setError('Unable to load history.');
     } finally {
       setIsLoading(false);
     }
