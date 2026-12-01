@@ -48,7 +48,7 @@ export default function SessionDetailScreen() {
         const response = await sessionAPI.getSession(id);
         if (!cancelled) setSession(response.data.session);
       } catch {
-        if (!cancelled) setError('Unable to load this session. Check your backend connection.');
+        if (!cancelled) setError('This session isn\'t on this phone and couldn\'t be loaded from your backup.');
       } finally {
         if (!cancelled) setIsLoading(false);
       }

@@ -74,7 +74,7 @@ export default function HistoryScreen() {
           <ThemedView style={styles.card}>
             <ThemedText type="subtitle">Recent Sessions</ThemedText>
             {sessions.length === 0 ? (
-              <ThemedText type="default">No sessions recorded yet.</ThemedText>
+              <ThemedText type="default">No swims yet. Record one on the Session tab. It is saved on this phone, no account needed.</ThemedText>
             ) : (
               sessions.map((session) => (
                 <Pressable
