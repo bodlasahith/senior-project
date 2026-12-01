@@ -111,3 +111,18 @@ export async function saveSession(session: LocalSession): Promise<void> {
   else all.push(session);
   await AsyncStorage.setItem(SESSIONS_KEY, JSON.stringify(all));
 }
+
+/** Local sessions the backend hasn't accepted yet, oldest first. */
+export async function listUnsyncedSessions(): Promise<LocalSession[]> {
+  const all = await readAll();
+  return all.filter((s) => !s.remoteId).sort((a, b) => a.startTime.localeCompare(b.startTime));
+}
+
+/** Record the backend id for a local session after a successful upload. */
+export async function markSynced(id: string, remoteId: string): Promise<void> {
+  const all = await readAll();
+  const session = all.find((s) => s._id === id);
+  if (!session) return;
+  session.remoteId = remoteId;
+  await AsyncStorage.setItem(SESSIONS_KEY, JSON.stringify(all));
+}

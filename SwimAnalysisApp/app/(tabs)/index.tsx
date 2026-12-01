@@ -13,6 +13,7 @@ import WearableService from '@/services/WearableService';
 import { sessionAPI } from '@/services/api';
 import { DEFAULT_MASS_KG, getBodyMassKg } from '@/services/userProfile';
 import { newLocalId, saveSession, summarizeStrokes } from '@/services/sessionStore';
+import { syncPendingSessions } from '@/services/sessionSync';
 
 const CONFIDENCE_THRESHOLD = 0.7;
 const STROKE_BATCH_SIZE = 5;
@@ -230,6 +231,10 @@ export default function SessionScreen() {
         remoteId: sessionIdRef.current,
       });
     } catch (e) { console.error('Local save error:', e); }
+
+    // A session recorded while the backend was unreachable has no remoteId;
+    // back it up, and any earlier ones, if the user is logged in.
+    if (!sessionIdRef.current) syncPendingSessions().catch(() => {});
 
     // Save to backend
     try {

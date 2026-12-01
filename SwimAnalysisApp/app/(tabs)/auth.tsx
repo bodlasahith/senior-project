@@ -7,6 +7,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { authAPI } from '@/services/api';
 import { DEFAULT_MASS_KG, clearBodyMass, saveBodyMassFromUser } from '@/services/userProfile';
+import { syncPendingSessions } from '@/services/sessionSync';
 
 export default function AuthScreen() {
   const insets = useSafeAreaInsets();
@@ -32,6 +33,7 @@ export default function AuthScreen() {
         const me = response.data.user || response.data;
         setUser(me);
         await saveBodyMassFromUser(me);
+        syncPendingSessions().catch(() => {});
         setIsLoggedIn(true);
       }
     } catch {
@@ -56,6 +58,7 @@ export default function AuthScreen() {
       await AsyncStorage.setItem('authToken', token);
       setUser(response.data.user);
       await saveBodyMassFromUser(response.data.user);
+      syncPendingSessions().catch(() => {});
       setIsLoggedIn(true);
       setEmail('');
       setPassword('');
@@ -86,6 +89,7 @@ export default function AuthScreen() {
       await AsyncStorage.setItem('authToken', token);
       setUser(response.data.user);
       await saveBodyMassFromUser(response.data.user);
+      syncPendingSessions().catch(() => {});
       setIsLoggedIn(true);
       setUsername('');
       setEmail('');
