@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -8,6 +8,8 @@ import { ThemedView } from '@/components/themed-view';
 import { authAPI } from '@/services/api';
 import { DEFAULT_MASS_KG, clearBodyMass, saveBodyMassFromUser } from '@/services/userProfile';
 import { syncPendingSessions } from '@/services/sessionSync';
+import { listUnsyncedSessions } from '@/services/sessionStore';
+import { useFocusEffect } from 'expo-router';
 
 export default function AuthScreen() {
   const insets = useSafeAreaInsets();
@@ -20,6 +22,16 @@ export default function AuthScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState('');
+  // Swims saved on this phone that the backend doesn't have yet.
+  const [unsyncedCount, setUnsyncedCount] = useState(0);
+
+  useFocusEffect(
+    useCallback(() => {
+      listUnsyncedSessions()
+        .then((pending) => setUnsyncedCount(pending.length))
+        .catch(() => {});
+    }, [])
+  );
 
   useEffect(() => {
     checkAuth();
@@ -129,6 +141,15 @@ export default function AuthScreen() {
         </ThemedView>
 
         <ThemedView style={styles.card}>
+          <ThemedText type="subtitle">Backup</ThemedText>
+          <ThemedText type="default">
+            {unsyncedCount === 0
+              ? 'All swims on this phone are backed up.'
+              : `${unsyncedCount} swim${unsyncedCount === 1 ? '' : 's'} waiting to back up. They upload automatically when the server is reachable.`}
+          </ThemedText>
+        </ThemedView>
+
+        <ThemedView style={styles.card}>
           <ThemedText type="subtitle">Statistics</ThemedText>
           <ThemedText type="default">
             Total Sessions: {user.statistics?.totalSessions || 0}
@@ -165,7 +186,11 @@ export default function AuthScreen() {
       <ThemedView style={styles.header}>
         <ThemedText type="title">🏊 Swim Tracker</ThemedText>
         <ThemedText type="default">
-          {isLogin ? 'Log in to sync your sessions' : 'Create an account'}
+          {isLogin ? 'Log in to back up your swims' : 'Create an account'}
+        </ThemedText>
+        <ThemedText type="default" style={styles.guestNote}>
+          An account is optional. Every swim is saved on this phone either way; logging in only backs them up.
+          {unsyncedCount > 0 ? ` ${unsyncedCount} swim${unsyncedCount === 1 ? ' is' : 's are'} on this phone only.` : ''}
         </ThemedText>
       </ThemedView>
 
@@ -224,6 +249,7 @@ export default function AuthScreen() {
 }
 
 const styles = StyleSheet.create({
+  guestNote: { opacity: 0.7, fontSize: 14, lineHeight: 20 },
   scrollContainer: {
     flex: 1,
   },

@@ -64,7 +64,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="auth"
         options={{
-          title: isLoggedIn ? 'Profile' : 'Login',
+          title: isLoggedIn ? 'Profile' : 'Account',
           tabBarIcon: ({ color }) => <IconSymbol size={28} name="person.circle" color={color} />,
         }}
       />
