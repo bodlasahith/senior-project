@@ -8,7 +8,8 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "postinstall": "node scripts/patch-reanimated.js"
+    "postinstall": "node scripts/patch-reanimated.js",
+    "test": "node --test 'services/**/*.test.ts'"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
