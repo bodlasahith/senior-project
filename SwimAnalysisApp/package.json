@@ -9,16 +9,18 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "postinstall": "node scripts/patch-reanimated.js",
-    "test": "node --test 'services/**/*.test.ts'"
+    "test": "node --test 'services/**/*.test.ts' 'plugins/**/*.test.js'"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
+    "@kingstinct/react-native-healthkit": "^16.2.0",
     "@react-native-async-storage/async-storage": "^2.1.2",
     "@react-navigation/bottom-tabs": "^7.4.0",
     "@react-navigation/elements": "^2.6.3",
     "@react-navigation/native": "^7.1.8",
     "axios": "^1.13.4",
     "expo": "~55.0.27",
+    "expo-build-properties": "~55.0.18",
     "expo-camera": "~55.0.21",
     "expo-constants": "~55.0.16",
     "expo-dev-client": "~55.0.39",
@@ -41,6 +43,7 @@
     "react-native": "0.83.6",
     "react-native-fast-tflite": "^2.0.0",
     "react-native-gesture-handler": "~2.30.0",
+    "react-native-nitro-modules": "^0.37.2",
     "react-native-reanimated": "4.2.1",
     "react-native-safe-area-context": "~5.6.0",
     "react-native-screens": "~4.23.0",
