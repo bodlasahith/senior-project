@@ -52,7 +52,29 @@
       ],
       "expo-font",
       "expo-image",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "@kingstinct/react-native-healthkit",
+        {
+          "NSHealthShareUsageDescription": "Allow $(PRODUCT_NAME) to read your swim workouts, laps, stroke counts and heart rate from Apple Health so it can analyze your swims.",
+          "NSHealthUpdateUsageDescription": false,
+          "background": false
+        }
+      ],
+      [
+        "./plugins/withPodsMinDeploymentTarget",
+        {
+          "minTarget": "16.0"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "deploymentTarget": "16.0"
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false
