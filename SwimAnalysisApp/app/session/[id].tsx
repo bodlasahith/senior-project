@@ -90,6 +90,9 @@ export default function SessionDetailScreen() {
   const durationSec = session.duration || 0;
   const durationLabel = `${Math.floor(durationSec / 60)}:${String(durationSec % 60).padStart(2, '0')}`;
   const hasEfficiency = typeof efficiency.score === 'number' && efficiency.level !== 'no_data';
+  const metrics = session.metrics || null;
+  const isHealth = session.source === 'appleHealth';
+  const formatPace = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
 
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
@@ -110,10 +113,14 @@ export default function SessionDetailScreen() {
         <View style={styles.statsRow}>
           <Stat label="Duration" value={durationLabel} />
           <Stat label="Strokes" value={`${totalStrokes}`} />
-          <Stat
-            label="Avg Conf."
-            value={summary.averageConfidence != null ? `${Math.round(summary.averageConfidence * 100)}%` : '—'}
-          />
+          {isHealth ? (
+            <Stat label="Distance" value={metrics?.distanceMeters ? `${Math.round(metrics.distanceMeters)} m` : '—'} />
+          ) : (
+            <Stat
+              label="Avg Conf."
+              value={summary.averageConfidence != null ? `${Math.round(summary.averageConfidence * 100)}%` : '—'}
+            />
+          )}
         </View>
         {summary.dominantStroke ? (
           <ThemedText type="default" style={styles.subtle}>
@@ -121,6 +128,37 @@ export default function SessionDetailScreen() {
           </ThemedText>
         ) : null}
       </ThemedView>
+
+      {/* Apple Watch metrics */}
+      {metrics && (
+        <ThemedView style={styles.card}>
+          <ThemedText type="subtitle">Swim</ThemedText>
+          <View style={styles.statsRow}>
+            <Stat label="Pace /100 m" value={metrics.pacePer100mSec ? formatPace(metrics.pacePer100mSec) : '—'} />
+            <Stat label="SWOLF" value={metrics.avgSwolf != null ? String(Math.round(metrics.avgSwolf)) : '—'} />
+            <Stat label="Strokes/min" value={metrics.strokeRate != null ? String(Math.round(metrics.strokeRate)) : '—'} />
+          </View>
+          <View style={styles.statsRow}>
+            <Stat label="Avg HR" value={metrics.avgHeartRate ? `${metrics.avgHeartRate}` : '—'} />
+            <Stat label="Max HR" value={metrics.maxHeartRate ? `${metrics.maxHeartRate}` : '—'} />
+            <Stat label="Laps" value={metrics.lapCount ? String(metrics.lapCount) : '—'} />
+          </View>
+          <ThemedText type="default" style={styles.subtle}>
+            From Apple Watch{metrics.poolLengthMeters ? ` · ${Math.round(metrics.poolLengthMeters)} m pool` : ''}
+          </ThemedText>
+        </ThemedView>
+      )}
+
+      {/* One thing to fix */}
+      {session.recommendation?.recommendation ? (
+        <ThemedView style={styles.card}>
+          <ThemedText type="subtitle">One Thing to Fix</ThemedText>
+          <ThemedText type="defaultSemiBold">{session.recommendation.recommendation}</ThemedText>
+          {session.recommendation.detail ? (
+            <ThemedText type="default" style={styles.subtle}>{session.recommendation.detail}</ThemedText>
+          ) : null}
+        </ThemedView>
+      ) : null}
 
       {/* Stroke breakdown */}
       <ThemedView style={styles.card}>
@@ -175,7 +213,9 @@ export default function SessionDetailScreen() {
           </>
         ) : (
           <ThemedText type="default" style={styles.subtle}>
-            No efficiency data — a heart rate monitor was not connected for this session.
+            {isHealth
+              ? 'No efficiency score: Apple Health has no heart rate for this swim.'
+              : 'No efficiency data — a heart rate monitor was not connected for this session.'}
           </ThemedText>
         )}
       </ThemedView>

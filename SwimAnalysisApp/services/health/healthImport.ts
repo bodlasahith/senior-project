@@ -3,6 +3,9 @@ import { Platform } from 'react-native';
 
 import { debug } from '@/services/debug';
 import { getSession, saveSession } from '@/services/sessionStore';
+import { getBodyMassKg } from '@/services/userProfile';
+
+import { analyzeHealthSession } from './analyzeHealthSession';
 
 import { mapSwimWorkout } from './mapSwimWorkout.ts';
 import { normalizeSwimWorkout, type HKSwimWorkoutJSON } from './normalizeWorkout.ts';
@@ -77,6 +80,7 @@ export async function importSwimsFromHealth({ fullResync = false } = {}): Promis
     anchor,
   });
 
+  const massKg = await getBodyMassKg();
   let imported = 0;
   let skipped = 0;
   for (const workout of response.workouts) {
@@ -90,8 +94,8 @@ export async function importSwimsFromHealth({ fullResync = false } = {}): Promis
       hk.queryQuantitySamples('HKQuantityTypeIdentifierSwimmingStrokeCount', { ...sampleOptions, unit: 'count' }),
       hk.queryQuantitySamples('HKQuantityTypeIdentifierHeartRate', { ...sampleOptions, unit: 'count/min' }),
     ]);
-    const session = mapSwimWorkout(normalizeSwimWorkout(json, strokes, heartRate));
-    await saveSession({ ...session, strokes: [] });
+    const mapped = { ...mapSwimWorkout(normalizeSwimWorkout(json, strokes, heartRate)), strokes: [] };
+    await saveSession({ ...mapped, ...analyzeHealthSession(mapped, massKg) });
     imported += 1;
   }
 
