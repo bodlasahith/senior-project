@@ -1,5 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import type { SwimMetrics } from './health/mapSwimWorkout.ts';
+
 /**
  * Local-first session storage. Every recorded session is saved on the device,
  * whether or not the user is logged in; backend sync is layered on top later.
@@ -36,6 +38,12 @@ export type LocalSession = {
   };
   /** Backend id once synced; null while only on this device. */
   remoteId: string | null;
+  /** Where the session came from; phone-sensor sessions omit it. */
+  source?: 'phone' | 'appleHealth';
+  /** HealthKit workout UUID for imported swims (dedupe key). */
+  healthWorkoutId?: string;
+  /** Distance, pace, SWOLF and heart rate for imported swims. */
+  metrics?: SwimMetrics;
 };
 
 export type SessionAnalytics = {

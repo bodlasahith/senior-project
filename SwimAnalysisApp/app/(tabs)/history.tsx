@@ -1,11 +1,12 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { computeAnalytics, listSessions } from '@/services/sessionStore';
+import { importSwimsFromHealth } from '@/services/health/healthImport';
 
 export default function HistoryScreen() {
   const insets = useSafeAreaInsets();
@@ -13,6 +14,8 @@ export default function HistoryScreen() {
   const [analytics, setAnalytics] = useState<any>(null);
   const [sessions, setSessions] = useState<any[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [isImporting, setIsImporting] = useState(false);
+  const [importMessage, setImportMessage] = useState<string | null>(null);
 
   // Reload whenever the tab gains focus so a just-finished session shows up.
   useFocusEffect(
@@ -37,6 +40,31 @@ export default function HistoryScreen() {
     }
   };
 
+  const importFromHealth = async () => {
+    setIsImporting(true);
+    setImportMessage(null);
+    try {
+      const result = await importSwimsFromHealth();
+      if (result.status === 'unavailable') {
+        setImportMessage('Apple Health is not available on this device.');
+      } else if (result.status === 'denied') {
+        setImportMessage('Allow access in Settings > Health > Data Access to import swims.');
+      } else {
+        setImportMessage(
+          result.imported === 0
+            ? 'No new swims in Apple Health.'
+            : `Imported ${result.imported} swim${result.imported === 1 ? '' : 's'} from Apple Health.`
+        );
+        await loadHistory();
+      }
+    } catch (err) {
+      console.error('Health import error:', err);
+      setImportMessage('Import from Apple Health failed. Try again.');
+    } finally {
+      setIsImporting(false);
+    }
+  };
+
   return (
     <ThemedView style={[styles.container, { paddingTop: insets.top + 16 }]}>
       <ThemedView style={styles.header}>
@@ -49,6 +77,15 @@ export default function HistoryScreen() {
           Refresh
         </ThemedText>
       </Pressable>
+
+      {Platform.OS === 'ios' && (
+        <Pressable style={styles.refreshButton} onPress={importFromHealth} disabled={isImporting}>
+          <ThemedText type="default" style={styles.refreshText}>
+            {isImporting ? 'Importing…' : 'Import from Apple Health'}
+          </ThemedText>
+        </Pressable>
+      )}
+      {importMessage && <ThemedText type="default">{importMessage}</ThemedText>}
 
       {isLoading ? (
         <View style={styles.loadingState}>
@@ -92,6 +129,8 @@ export default function HistoryScreen() {
                       {new Date(session.startTime).toLocaleDateString()}
                     </ThemedText>
                     <ThemedText type="default">
+                      {session.source === 'appleHealth' ? 'Apple Watch · ' : ''}
+                      {session.metrics?.distanceMeters ? `${Math.round(session.metrics.distanceMeters)} m · ` : ''}
                       {session.summary?.totalStrokes || 0} strokes
                     </ThemedText>
                   </View>
