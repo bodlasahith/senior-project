@@ -44,6 +44,8 @@ export type LocalSession = {
   healthWorkoutId?: string;
   /** Distance, pace, SWOLF and heart rate for imported swims. */
   metrics?: SwimMetrics;
+  /** "One thing to fix" generated when the session was analyzed. */
+  recommendation?: { recommendation: string; category: string; icon?: string; detail?: string };
 };
 
 export type SessionAnalytics = {
