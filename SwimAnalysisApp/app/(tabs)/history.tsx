@@ -6,7 +6,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { computeAnalytics, listSessions } from '@/services/sessionStore';
-import { importSwimsFromHealth } from '@/services/health/healthImport';
+import { autoImportSwimsIfConnected, importSwimsFromHealth } from '@/services/health/healthImport';
 
 export default function HistoryScreen() {
   const insets = useSafeAreaInsets();
@@ -18,9 +18,14 @@ export default function HistoryScreen() {
   const [importMessage, setImportMessage] = useState<string | null>(null);
 
   // Reload whenever the tab gains focus so a just-finished session shows up.
+  // Also pick up Apple Watch swims added since the last import (no-op until
+  // Health has been connected once).
   useFocusEffect(
     useCallback(() => {
       loadHistory();
+      autoImportSwimsIfConnected().then((result) => {
+        if (result?.status === 'ok' && (result.imported > 0 || result.removed > 0)) loadHistory();
+      });
     }, [])
   );
 
@@ -50,11 +55,10 @@ export default function HistoryScreen() {
       } else if (result.status === 'denied') {
         setImportMessage('Allow access in Settings > Health > Data Access to import swims.');
       } else {
-        setImportMessage(
-          result.imported === 0
-            ? 'No new swims in Apple Health.'
-            : `Imported ${result.imported} swim${result.imported === 1 ? '' : 's'} from Apple Health.`
-        );
+        const parts = [];
+        if (result.imported > 0) parts.push(`Imported ${result.imported} swim${result.imported === 1 ? '' : 's'}`);
+        if (result.removed > 0) parts.push(`removed ${result.removed} deleted in Health`);
+        setImportMessage(parts.length ? `${parts.join(', ')}.` : 'No new swims in Apple Health.');
         await loadHistory();
       }
     } catch (err) {
