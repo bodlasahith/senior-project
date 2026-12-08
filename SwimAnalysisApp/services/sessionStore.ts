@@ -136,3 +136,13 @@ export async function markSynced(id: string, remoteId: string): Promise<void> {
   session.remoteId = remoteId;
   await AsyncStorage.setItem(SESSIONS_KEY, JSON.stringify(all));
 }
+
+/** Remove sessions by id; returns how many were removed. */
+export async function deleteSessions(ids: string[]): Promise<number> {
+  if (ids.length === 0) return 0;
+  const remove = new Set(ids);
+  const all = await readAll();
+  const kept = all.filter((s) => !remove.has(s._id));
+  if (kept.length !== all.length) await AsyncStorage.setItem(SESSIONS_KEY, JSON.stringify(kept));
+  return all.length - kept.length;
+}

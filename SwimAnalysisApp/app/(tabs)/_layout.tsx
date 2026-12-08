@@ -7,6 +7,7 @@ import { IconSymbol } from '@/components/ui/icon-symbol';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { syncPendingSessions } from '@/services/sessionSync';
+import { autoImportSwimsIfConnected } from '@/services/health/healthImport';
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
@@ -19,9 +20,12 @@ export default function TabLayout() {
     checkAuthState();
   }, [pathname]);
 
-  // On app open, back up any sessions recorded while offline or logged out.
+  // On app open: pull new Apple Watch swims (if Health is connected), then
+  // back up any sessions recorded while offline or logged out.
   useEffect(() => {
-    syncPendingSessions().catch(() => {});
+    autoImportSwimsIfConnected()
+      .finally(() => syncPendingSessions())
+      .catch(() => {});
   }, []);
 
   const checkAuthState = async () => {

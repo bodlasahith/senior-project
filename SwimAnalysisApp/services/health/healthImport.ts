@@ -2,12 +2,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
 import { debug } from '@/services/debug';
-import { getSession, saveSession } from '@/services/sessionStore';
+import { deleteSessions, getSession, saveSession } from '@/services/sessionStore';
 import { getBodyMassKg } from '@/services/userProfile';
 
 import { analyzeHealthSession } from './analyzeHealthSession';
 
-import { mapSwimWorkout } from './mapSwimWorkout.ts';
+import { healthSessionId, mapSwimWorkout } from './mapSwimWorkout.ts';
 import { normalizeSwimWorkout, type HKSwimWorkoutJSON } from './normalizeWorkout.ts';
 
 /**
@@ -19,6 +19,8 @@ import { normalizeSwimWorkout, type HKSwimWorkoutJSON } from './normalizeWorkout
  */
 
 const ANCHOR_KEY = 'health.swimAnchor.v1';
+/** Set after the first successful import, so later app opens import silently. */
+const CONNECTED_KEY = 'health.connected.v1';
 const SWIMMING = 46; // WorkoutActivityType.swimming
 
 const READ_TYPES = [
@@ -31,7 +33,7 @@ const READ_TYPES = [
 export type HealthImportResult =
   | { status: 'unavailable' }
   | { status: 'denied' }
-  | { status: 'ok'; imported: number; skipped: number };
+  | { status: 'ok'; imported: number; skipped: number; removed: number };
 
 // Loaded lazily so web and environments without the native module still run.
 async function loadHealthKit() {
@@ -85,7 +87,7 @@ export async function importSwimsFromHealth({ fullResync = false } = {}): Promis
   let skipped = 0;
   for (const workout of response.workouts) {
     const json = workout.toJSON() as unknown as HKSwimWorkoutJSON;
-    if (await getSession(`health-${json.uuid}`)) {
+    if (await getSession(healthSessionId(json.uuid))) {
       skipped += 1;
       continue;
     }
@@ -99,7 +101,35 @@ export async function importSwimsFromHealth({ fullResync = false } = {}): Promis
     imported += 1;
   }
 
+  // Swims deleted in Apple Health since the last import disappear here too.
+  const removed = await deleteSessions(response.deletedSamples.map((d) => healthSessionId(d.uuid)));
+
   await AsyncStorage.setItem(ANCHOR_KEY, response.newAnchor);
-  debug(`Health import: ${imported} new swim(s), ${skipped} already imported`);
-  return { status: 'ok', imported, skipped };
+  await AsyncStorage.setItem(CONNECTED_KEY, 'true');
+  debug(`Health import: ${imported} new, ${skipped} already imported, ${removed} removed`);
+  return { status: 'ok', imported, skipped, removed };
+}
+
+let autoImport: Promise<HealthImportResult | null> | null = null;
+
+/**
+ * On app open: import new swims, but only once the user has connected Apple
+ * Health (a first manual import), so launch never shows a permission sheet.
+ * Concurrent calls share one run; errors are swallowed and retried next open.
+ */
+export function autoImportSwimsIfConnected(): Promise<HealthImportResult | null> {
+  if (!autoImport) {
+    autoImport = (async () => {
+      try {
+        if ((await AsyncStorage.getItem(CONNECTED_KEY)) !== 'true') return null;
+        return await importSwimsFromHealth();
+      } catch (e) {
+        debug('Health auto-import failed:', e);
+        return null;
+      }
+    })().finally(() => {
+      autoImport = null;
+    });
+  }
+  return autoImport;
 }
