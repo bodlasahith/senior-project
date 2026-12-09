@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { sessionAPI } from '@/services/api';
+import { BACKEND_ENABLED, sessionAPI } from '@/services/api';
 import { listUnsyncedSessions, markSynced, type LocalSession } from '@/services/sessionStore';
 
 export type SyncResult = { synced: number; pending: number; skipped?: 'logged-out' };
@@ -33,6 +33,7 @@ export function syncPendingSessions(): Promise<SyncResult> {
   if (!inFlight) {
     inFlight = (async (): Promise<SyncResult> => {
       const pending = await listUnsyncedSessions();
+      if (!BACKEND_ENABLED) return { synced: 0, pending: pending.length, skipped: 'logged-out' };
       const token = await AsyncStorage.getItem('authToken');
       if (!token) return { synced: 0, pending: pending.length, skipped: 'logged-out' };
 

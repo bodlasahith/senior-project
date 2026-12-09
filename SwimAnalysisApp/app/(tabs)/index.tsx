@@ -10,7 +10,7 @@ import StrokeClassifier from '@/services/StrokeClassifier';
 import EfficiencyCalculator from '@/services/EfficiencyCalculator';
 import RecommendationEngine from '@/services/RecommendationEngine';
 import HeartRateService from '@/services/HeartRateService';
-import { sessionAPI } from '@/services/api';
+import { BACKEND_ENABLED, sessionAPI } from '@/services/api';
 import { DEFAULT_MASS_KG, getBodyMassKg } from '@/services/userProfile';
 import { newLocalId, saveSession, summarizeStrokes } from '@/services/sessionStore';
 import { syncPendingSessions } from '@/services/sessionSync';
@@ -149,14 +149,17 @@ export default function SessionScreen() {
     setLiveStrokeRate(0);
     efficiencyCalcRef.current?.resetLapHistory();
 
-    // Create backend session
-    try {
-      const response = await sessionAPI.createSession({
-        duration: 0, startTime: new Date().toISOString(), strokes: [],
-      });
-      sessionIdRef.current = response.data.session?._id || null;
-    } catch {
-      sessionIdRef.current = null;
+    // Create backend session (skipped when this build has no backend)
+    sessionIdRef.current = null;
+    if (BACKEND_ENABLED) {
+      try {
+        const response = await sessionAPI.createSession({
+          duration: 0, startTime: new Date().toISOString(), strokes: [],
+        });
+        sessionIdRef.current = response.data.session?._id || null;
+      } catch {
+        sessionIdRef.current = null;
+      }
     }
 
     // Start collection

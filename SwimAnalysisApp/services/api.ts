@@ -24,14 +24,23 @@ function resolveApiUrl(): string {
 
 const API_URL = resolveApiUrl();
 
+/**
+ * Whether this build talks to a backend at all. Release builds need an
+ * explicit EXPO_PUBLIC_API_URL; without one the app runs fully on-device
+ * (swims, History, Apple Health import, demo mode) and backup is off,
+ * instead of every call failing against a dev-machine address.
+ */
+export const BACKEND_ENABLED = !!process.env.EXPO_PUBLIC_API_URL || __DEV__;
+
 const api = axios.create({
   baseURL: API_URL,
   timeout: 10000,
 });
 
-// Add token to requests
+// Add token to requests; refuse every request when no backend is configured.
 api.interceptors.request.use(
   async (config) => {
+    if (!BACKEND_ENABLED) throw new Error('Backup is not available in this build');
     const token = await AsyncStorage.getItem('authToken');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
