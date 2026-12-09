@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import type { SwimMetrics } from './health/mapSwimWorkout.ts';
+import type { HealthSwimLap, SwimMetrics } from './health/mapSwimWorkout.ts';
 
 /**
  * Local-first session storage. Every recorded session is saved on the device,
@@ -44,6 +44,8 @@ export type LocalSession = {
   healthWorkoutId?: string;
   /** Distance, pace, SWOLF and heart rate for imported swims. */
   metrics?: SwimMetrics;
+  /** Per-lap timing, strokes and style for imported swims. */
+  laps?: HealthSwimLap[];
   /** "One thing to fix" generated when the session was analyzed. */
   recommendation?: { recommendation: string; category: string; icon?: string; detail?: string };
 };

@@ -57,6 +57,7 @@ export type MappedHealthSession = {
     averageConfidence: null;
   };
   metrics: SwimMetrics;
+  laps: HealthSwimLap[];
   remoteId: null;
 };
 
@@ -129,6 +130,7 @@ export function mapSwimWorkout(w: HealthSwimWorkout): MappedHealthSession {
       averageConfidence: null,
     },
     metrics: computeSwimMetrics(w),
+    laps: w.laps,
     remoteId: null,
   };
 }

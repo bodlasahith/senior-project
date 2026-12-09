@@ -14,6 +14,7 @@ import { sessionAPI } from '@/services/api';
 import { DEFAULT_MASS_KG, getBodyMassKg } from '@/services/userProfile';
 import { newLocalId, saveSession, summarizeStrokes } from '@/services/sessionStore';
 import { syncPendingSessions } from '@/services/sessionSync';
+import { noHrFeedback } from '@/services/feedback/noHrFeedback';
 
 const CONFIDENCE_THRESHOLD = 0.7;
 const STROKE_BATCH_SIZE = 5;
@@ -200,12 +201,21 @@ export default function SessionScreen() {
     setShowEfficiency(true);
 
     // Generate "one thing to fix" recommendation
-    const rec = recommendationEngineRef.current.generate(efficiency, {
-      durationSeconds: duration,
-      strokeCount: allStrokesRef.current.length,
-      heartRate: avgHR,
-      userLevel: efficiencyCalcRef.current?.userProfile?.level || 'recreational',
-    });
+    // Without heart rate the efficiency model has nothing to score, so give
+    // stroke-based feedback instead of only "connect a monitor".
+    const rec = efficiency?.level === 'no_data'
+      ? { ...noHrFeedback({
+          startTime: new Date(sessionStartRef.current || Date.now()).toISOString(),
+          duration,
+          source: 'phone',
+          summary: summarizeStrokes(allStrokesRef.current),
+        }), icon: '🎯' }
+      : recommendationEngineRef.current.generate(efficiency, {
+          durationSeconds: duration,
+          strokeCount: allStrokesRef.current.length,
+          heartRate: avgHR,
+          userLevel: efficiencyCalcRef.current?.userProfile?.level || 'recreational',
+        });
     setRecommendation(rec);
 
     // Save on the device first so the session survives without a backend.
@@ -229,6 +239,9 @@ export default function SessionScreen() {
           feedback: efficiency.feedback,
         } : undefined,
         remoteId: sessionIdRef.current,
+        recommendation: rec?.recommendation
+          ? { recommendation: rec.recommendation, category: rec.category, icon: rec.icon, detail: rec.detail ?? undefined }
+          : undefined,
       });
     } catch (e) { console.error('Local save error:', e); }
 

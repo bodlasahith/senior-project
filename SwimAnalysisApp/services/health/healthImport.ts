@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
 import { debug } from '@/services/debug';
-import { deleteSessions, getSession, saveSession } from '@/services/sessionStore';
+import { deleteSessions, getSession, listSessions, saveSession, type LocalSession } from '@/services/sessionStore';
 import { getBodyMassKg } from '@/services/userProfile';
 
 import { analyzeHealthSession } from './analyzeHealthSession';
@@ -97,7 +97,7 @@ export async function importSwimsFromHealth({ fullResync = false } = {}): Promis
       hk.queryQuantitySamples('HKQuantityTypeIdentifierHeartRate', { ...sampleOptions, unit: 'count/min' }),
     ]);
     const mapped = { ...mapSwimWorkout(normalizeSwimWorkout(json, strokes, heartRate)), strokes: [] };
-    await saveSession({ ...mapped, ...analyzeHealthSession(mapped, massKg) });
+    await saveSession({ ...mapped, ...analyzeHealthSession(mapped, massKg, await previousSwim(mapped)) });
     imported += 1;
   }
 
@@ -108,6 +108,12 @@ export async function importSwimsFromHealth({ fullResync = false } = {}): Promis
   await AsyncStorage.setItem(CONNECTED_KEY, 'true');
   debug(`Health import: ${imported} new, ${skipped} already imported, ${removed} removed`);
   return { status: 'ok', imported, skipped, removed };
+}
+
+/** The most recent imported swim before this one, for "vs last swim" feedback. */
+async function previousSwim(session: LocalSession): Promise<LocalSession | null> {
+  const all = await listSessions(); // newest first
+  return all.find((s) => s.metrics && s._id !== session._id && s.startTime < session.startTime) ?? null;
 }
 
 let autoImport: Promise<HealthImportResult | null> | null = null;

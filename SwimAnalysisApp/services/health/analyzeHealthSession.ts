@@ -1,5 +1,6 @@
 import EfficiencyCalculator from '@/services/EfficiencyCalculator';
 import RecommendationEngine from '@/services/RecommendationEngine';
+import { noHrFeedback } from '@/services/feedback/noHrFeedback';
 import type { LocalSession } from '@/services/sessionStore';
 
 export type SessionRecommendation = {
@@ -12,16 +13,21 @@ export type SessionRecommendation = {
 /**
  * Efficiency score and "one thing to fix" for an imported Apple Watch swim.
  * Uses the watch's measured distance and pool length instead of estimates.
- * Without heart rate there is no efficiency score; feedback for no-HR swims
- * is a separate roadmap item.
+ * Without heart rate there is no efficiency score, and the recommendation
+ * comes from stroke rate, lap consistency, stroke mix and the previous swim.
  */
 export function analyzeHealthSession(
   session: LocalSession,
-  massKg: number
+  massKg: number,
+  previous?: LocalSession | null
 ): { efficiency?: LocalSession['efficiency']; recommendation?: SessionRecommendation } {
   const metrics = session.metrics;
   const heartRate = metrics?.avgHeartRate;
-  if (!metrics || !heartRate || session.duration <= 0) return {};
+  if (!metrics || session.duration <= 0) return {};
+  if (!heartRate) {
+    const f = noHrFeedback(session, previous);
+    return { recommendation: { recommendation: f.recommendation, category: f.category, detail: f.detail } };
+  }
 
   // The watch counts strokes on the wrist it's worn on. The science constants
   // use both-arm strokes per minute, so alternating strokes (one watch stroke
