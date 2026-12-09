@@ -7,6 +7,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { computeAnalytics, listSessions } from '@/services/sessionStore';
 import { autoImportSwimsIfConnected, importSwimsFromHealth } from '@/services/health/healthImport';
+import { disableDemoMode, enableDemoMode } from '@/services/demo/demoMode';
 
 export default function HistoryScreen() {
   const insets = useSafeAreaInsets();
@@ -43,6 +44,18 @@ export default function HistoryScreen() {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const hasDemo = sessions.some((x) => x.demo);
+
+  const toggleDemo = async () => {
+    try {
+      if (hasDemo) await disableDemoMode();
+      else await enableDemoMode();
+    } catch (err) {
+      console.error('Demo mode error:', err);
+    }
+    await loadHistory();
   };
 
   const importFromHealth = async () => {
@@ -91,6 +104,17 @@ export default function HistoryScreen() {
       )}
       {importMessage && <ThemedText type="default">{importMessage}</ThemedText>}
 
+      {hasDemo && (
+        <View style={styles.demoBanner}>
+          <ThemedText type="defaultSemiBold" style={styles.demoText}>
+            Demo data: these are sample swims, not yours.
+          </ThemedText>
+          <Pressable onPress={toggleDemo}>
+            <ThemedText type="defaultSemiBold" style={styles.demoText}>Remove</ThemedText>
+          </Pressable>
+        </View>
+      )}
+
       {isLoading ? (
         <View style={styles.loadingState}>
           <ActivityIndicator />
@@ -115,7 +139,12 @@ export default function HistoryScreen() {
           <ThemedView style={styles.card}>
             <ThemedText type="subtitle">Recent Sessions</ThemedText>
             {sessions.length === 0 ? (
-              <ThemedText type="default">No swims yet. Record one on the Session tab. It is saved on this phone, no account needed.</ThemedText>
+              <>
+                <ThemedText type="default">No swims yet. Record one on the Session tab. It is saved on this phone, no account needed.</ThemedText>
+                <Pressable style={styles.refreshButton} onPress={toggleDemo}>
+                  <ThemedText type="default" style={styles.refreshText}>Explore with demo swims</ThemedText>
+                </Pressable>
+              </>
             ) : (
               sessions.map((session) => (
                 <Pressable
@@ -133,7 +162,7 @@ export default function HistoryScreen() {
                       {new Date(session.startTime).toLocaleDateString()}
                     </ThemedText>
                     <ThemedText type="default">
-                      {session.source === 'appleHealth' ? 'Apple Watch · ' : ''}
+                      {session.demo ? 'Demo · ' : session.source === 'appleHealth' ? 'Apple Watch · ' : ''}
                       {session.metrics?.distanceMeters ? `${Math.round(session.metrics.distanceMeters)} m · ` : ''}
                       {session.summary?.totalStrokes || 0} strokes
                     </ThemedText>
@@ -155,6 +184,11 @@ export default function HistoryScreen() {
 }
 
 const styles = StyleSheet.create({
+  demoBanner: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    padding: 10, borderRadius: 10, backgroundColor: '#F59E0B',
+  },
+  demoText: { color: '#111', fontSize: 13 },
   container: {
     flex: 1,
     padding: 16,

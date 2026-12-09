@@ -108,6 +108,12 @@ export default function SessionDetailScreen() {
         )}
       </ThemedView>
 
+      {session.demo ? (
+        <View style={styles.demoBanner}>
+          <ThemedText type="defaultSemiBold" style={styles.demoText}>Demo swim: sample data, not a real swim.</ThemedText>
+        </View>
+      ) : null}
+
       {/* Top stats */}
       <ThemedView style={styles.card}>
         <View style={styles.statsRow}>
@@ -233,6 +239,8 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
+  demoBanner: { padding: 10, borderRadius: 10, backgroundColor: '#F59E0B' },
+  demoText: { color: '#111', fontSize: 13 },
   scroll: { flex: 1 },
   content: { padding: 16, gap: 14, paddingBottom: 40 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24 },
