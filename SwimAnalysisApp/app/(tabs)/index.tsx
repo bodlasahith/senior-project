@@ -9,7 +9,7 @@ import SensorDataHandler from '@/services/SensoryDataHandler';
 import StrokeClassifier from '@/services/StrokeClassifier';
 import EfficiencyCalculator from '@/services/EfficiencyCalculator';
 import RecommendationEngine from '@/services/RecommendationEngine';
-import WearableService from '@/services/WearableService';
+import HeartRateService from '@/services/HeartRateService';
 import { sessionAPI } from '@/services/api';
 import { DEFAULT_MASS_KG, getBodyMassKg } from '@/services/userProfile';
 import { newLocalId, saveSession, summarizeStrokes } from '@/services/sessionStore';
@@ -98,11 +98,11 @@ export default function SessionScreen() {
         setSensorStats(sensorHandler.getBufferStats());
       };
 
-      const wearable = new WearableService();
+      const wearable = new HeartRateService();
       wearableRef.current = wearable;
       const capabilities = await wearable.initialize();
       wearable.onHeartRateUpdate = (bpm: number) => setHeartRate(bpm);
-      wearable.onConnectionChange = (status: string, source: string) => {
+      wearable.onConnectionChange = (status, source) => {
         setHrSource(status === 'connected' ? source : null);
       };
 
@@ -112,13 +112,11 @@ export default function SessionScreen() {
       calc.setUserProfile({ mass: massKgRef.current, level: 'recreational' });
       efficiencyCalcRef.current = calc;
 
-      if (capabilities.healthKitAvailable) {
-        setStatusMessage('Ready. Apple Watch HR available.');
-      } else if (capabilities.bleAvailable) {
-        setStatusMessage('Ready. Bluetooth HR available.');
-      } else {
-        setStatusMessage('Ready. No HR monitor — connect a wearable for full analysis.');
-      }
+      setStatusMessage(
+        capabilities.healthKitAvailable
+          ? 'Ready. Start a Pool Swim on your Apple Watch to add heart rate.'
+          : 'Ready.'
+      );
       setIsReady(true);
     } catch (error: any) {
       console.error('Initialization error:', error);
@@ -277,7 +275,7 @@ export default function SessionScreen() {
       return {
         efficiency: 0, workInput: 0, workOutput: 0,
         level: 'no_data',
-        feedback: 'No heart rate data. Connect a wearable for efficiency analysis.',
+        feedback: 'No heart rate for this session, so no efficiency score.',
         details: { strokeCount: strokes.length, durationMinutes: durationSeconds / 60 },
         strokeFrequencyAnalysis: null,
       };
@@ -467,7 +465,7 @@ export default function SessionScreen() {
           </View>
           {!hrSource && (
             <ThemedText type="default" style={styles.hrWarning}>
-              No HR monitor connected
+              No heart rate yet. Start a Pool Swim workout on your Apple Watch to add it.
             </ThemedText>
           )}
         </ThemedView>
