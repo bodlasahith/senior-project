@@ -44,6 +44,8 @@ export type LocalSession = {
   healthWorkoutId?: string;
   /** Distance, pace, SWOLF and heart rate for imported swims. */
   metrics?: SwimMetrics;
+  /** Sample swim from demo mode; shown with a label and never backed up. */
+  demo?: boolean;
   /** Per-lap timing, strokes and style for imported swims. */
   laps?: HealthSwimLap[];
   /** "One thing to fix" generated when the session was analyzed. */
@@ -124,10 +126,10 @@ export async function saveSession(session: LocalSession): Promise<void> {
   await AsyncStorage.setItem(SESSIONS_KEY, JSON.stringify(all));
 }
 
-/** Local sessions the backend hasn't accepted yet, oldest first. */
+/** Local sessions the backend hasn't accepted yet (demo swims excluded), oldest first. */
 export async function listUnsyncedSessions(): Promise<LocalSession[]> {
   const all = await readAll();
-  return all.filter((s) => !s.remoteId).sort((a, b) => a.startTime.localeCompare(b.startTime));
+  return all.filter((s) => !s.remoteId && !s.demo).sort((a, b) => a.startTime.localeCompare(b.startTime));
 }
 
 /** Record the backend id for a local session after a successful upload. */
