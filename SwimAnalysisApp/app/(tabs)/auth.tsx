@@ -5,7 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { authAPI } from '@/services/api';
+import { BACKEND_ENABLED, authAPI } from '@/services/api';
 import { DEFAULT_MASS_KG, clearBodyMass, saveBodyMassFromUser } from '@/services/userProfile';
 import { syncPendingSessions } from '@/services/sessionSync';
 import { listUnsyncedSessions } from '@/services/sessionStore';
@@ -122,6 +122,22 @@ export default function AuthScreen() {
     setIsLoggedIn(false);
     setIsLogin(true);
   };
+
+  // ─── No backend in this build: nothing to log in to ───────────────────────
+
+  if (!BACKEND_ENABLED) {
+    return (
+      <ScrollView style={styles.scrollContainer} contentContainerStyle={[styles.formContainer, { paddingTop: insets.top + 20 }]}>
+        <ThemedView style={styles.header}>
+          <ThemedText type="title">Account</ThemedText>
+          <ThemedText type="default" style={styles.guestNote}>
+            Every swim is saved on this phone. Cloud backup is not available in this version of the app yet, so there is
+            nothing to sign in to.
+          </ThemedText>
+        </ThemedView>
+      </ScrollView>
+    );
+  }
 
   // ─── Logged In: Profile View ───────────────────────────────────────────────
 
