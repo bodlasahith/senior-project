@@ -332,7 +332,16 @@ export default function SessionScreen() {
   return (
     <ScrollView style={styles.scrollContainer} contentContainerStyle={[styles.contentContainer, { paddingTop: insets.top + 16 }]}>
       <ThemedView style={styles.header}>
-        <ThemedText type="title">Swim Session</ThemedText>
+        <View style={styles.titleRow}>
+          <ThemedText type="title">Swim Session</ThemedText>
+          <View style={styles.betaBadge}>
+            <ThemedText type="defaultSemiBold" style={styles.betaText}>BETA</ThemedText>
+          </View>
+        </View>
+        <ThemedText type="default" style={styles.betaNote}>
+          Records with the motion sensors in your phone. Wear it in a waterproof armband. For the most accurate
+          analysis, swim with an Apple Watch and import from History.
+        </ThemedText>
         <ThemedText type="default">{statusMessage}</ThemedText>
         {usingMockModel && <MockModelBanner what="Stroke" />}
       </ThemedView>
@@ -524,6 +533,10 @@ const styles = StyleSheet.create({
   scrollContainer: { flex: 1 },
   contentContainer: { padding: 16, gap: 14, paddingBottom: 40 },
   header: { gap: 6 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  betaBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, backgroundColor: '#F59E0B' },
+  betaText: { color: '#111', fontSize: 12 },
+  betaNote: { fontSize: 13, lineHeight: 18, opacity: 0.7 },
 
   // Live metrics bar
   liveMetrics: {
