@@ -1,4 +1,4 @@
-import { Tabs, usePathname } from 'expo-router';
+import { router, Tabs, usePathname } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -8,6 +8,7 @@ import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { syncPendingSessions } from '@/services/sessionSync';
 import { autoImportSwimsIfConnected } from '@/services/health/healthImport';
+import { needsOnboarding } from '@/services/onboarding/onboarding';
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
@@ -19,6 +20,13 @@ export default function TabLayout() {
   useEffect(() => {
     checkAuthState();
   }, [pathname]);
+
+  // First launch only: show onboarding over the tabs.
+  useEffect(() => {
+    needsOnboarding().then((show) => {
+      if (show) router.push('/onboarding');
+    });
+  }, []);
 
   // On app open: pull new Apple Watch swims (if Health is connected), then
   // back up any sessions recorded while offline or logged out.
