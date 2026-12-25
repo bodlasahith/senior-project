@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import * as Sharing from 'expo-sharing';
+import { captureRef } from 'react-native-view-shot';
 import { useLocalSearchParams } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
@@ -35,6 +37,24 @@ export default function SessionDetailScreen() {
   });
   const [isLoading, setIsLoading] = useState(!session);
   const [error, setError] = useState<string | null>(null);
+  const cardRef = useRef<View>(null);
+  const [shareError, setShareError] = useState<string | null>(null);
+
+  // Snapshot the summary card to a PNG and open the share sheet.
+  const shareCard = async () => {
+    setShareError(null);
+    try {
+      if (!(await Sharing.isAvailableAsync())) {
+        setShareError('Sharing is not available on this device.');
+        return;
+      }
+      const uri = await captureRef(cardRef, { format: 'png', quality: 1, result: 'tmpfile' });
+      await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: 'Share swim' });
+    } catch (err) {
+      console.error('Share card error:', err);
+      setShareError('Could not share this swim. Try again.');
+    }
+  };
 
   useEffect(() => {
     if (session || !id) return;
@@ -118,10 +138,19 @@ export default function SessionDetailScreen() {
 
       {/* Post-swim summary (imported and demo swims) */}
       {metrics && (
-        <SwimSummaryCard
-          card={buildSummaryCard(session)}
-          dateLabel={startDate ? startDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : null}
-        />
+        <>
+          {/* collapsable={false} keeps the wrapper as a real native view so it can be captured */}
+          <View ref={cardRef} collapsable={false}>
+            <SwimSummaryCard
+              card={buildSummaryCard(session)}
+              dateLabel={startDate ? startDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : null}
+            />
+          </View>
+          <Pressable style={styles.shareButton} onPress={shareCard}>
+            <ThemedText type="defaultSemiBold" style={styles.shareText}>Share swim</ThemedText>
+          </Pressable>
+          {shareError ? <ThemedText type="default" style={styles.subtle}>{shareError}</ThemedText> : null}
+        </>
       )}
 
       {/* Top stats */}
@@ -251,6 +280,8 @@ function Stat({ label, value }: { label: string; value: string }) {
 const styles = StyleSheet.create({
   demoBanner: { padding: 10, borderRadius: 10, backgroundColor: '#F59E0B' },
   demoText: { color: '#111', fontSize: 13 },
+  shareButton: { paddingVertical: 12, borderRadius: 12, alignItems: 'center', backgroundColor: 'rgba(25, 118, 210, 0.12)' },
+  shareText: { color: '#1976D2' },
   scroll: { flex: 1 },
   content: { padding: 16, gap: 14, paddingBottom: 40 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24 },
