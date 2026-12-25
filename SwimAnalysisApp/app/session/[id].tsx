@@ -3,9 +3,11 @@ import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
+import { SwimSummaryCard } from '@/components/swim-summary-card';
 import { ThemedView } from '@/components/themed-view';
 import { sessionAPI } from '@/services/api';
 import { getSession as getLocalSession } from '@/services/sessionStore';
+import { buildSummaryCard } from '@/services/summary/summaryCard';
 
 const STROKE_TYPES = ['Freestyle', 'Backstroke', 'Breaststroke', 'Butterfly', 'Front Crawl'];
 const STROKE_COLORS: Record<string, string> = {
@@ -113,6 +115,14 @@ export default function SessionDetailScreen() {
           <ThemedText type="defaultSemiBold" style={styles.demoText}>Demo swim: sample data, not a real swim.</ThemedText>
         </View>
       ) : null}
+
+      {/* Post-swim summary (imported and demo swims) */}
+      {metrics && (
+        <SwimSummaryCard
+          card={buildSummaryCard(session)}
+          dateLabel={startDate ? startDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : null}
+        />
+      )}
 
       {/* Top stats */}
       <ThemedView style={styles.card}>
