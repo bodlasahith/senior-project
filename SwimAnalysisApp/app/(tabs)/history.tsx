@@ -1,16 +1,19 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { Palette, Radius, Spacing } from '@/constants/design';
+import { useThemeColor } from '@/hooks/use-theme-color';
+import { buildSessionRow } from '@/services/history/sessionRow';
 import { computeAnalytics, listSessions } from '@/services/sessionStore';
 import { autoImportSwimsIfConnected, importSwimsFromHealth } from '@/services/health/healthImport';
 import { disableDemoMode, enableDemoMode } from '@/services/demo/demoMode';
 
 export default function HistoryScreen() {
   const insets = useSafeAreaInsets();
+  const backgroundColor = useThemeColor({}, 'background');
   const [isLoading, setIsLoading] = useState(true);
   const [analytics, setAnalytics] = useState<any>(null);
   const [sessions, setSessions] = useState<any[]>([]);
@@ -83,73 +86,83 @@ export default function HistoryScreen() {
   };
 
   return (
-    <ThemedView style={[styles.container, { paddingTop: insets.top + 16 }]}>
-      <ThemedView style={styles.header}>
+    <ScrollView
+      style={{ backgroundColor }}
+      contentContainerStyle={[styles.container, { paddingTop: insets.top + Spacing.lg, paddingBottom: insets.bottom + Spacing.xl }]}
+    >
+      <View style={styles.header}>
         <ThemedText type="title">History</ThemedText>
-        <ThemedText type="default">Last 30 days</ThemedText>
-      </ThemedView>
+        <ThemedText type="default" style={styles.muted}>Last 30 days</ThemedText>
+      </View>
 
-      <Pressable style={styles.refreshButton} onPress={loadHistory}>
-        <ThemedText type="default" style={styles.refreshText}>
-          Refresh
-        </ThemedText>
-      </Pressable>
-
-      {Platform.OS === 'ios' && (
-        <Pressable style={styles.refreshButton} onPress={importFromHealth} disabled={isImporting}>
-          <ThemedText type="default" style={styles.refreshText}>
-            {isImporting ? 'Importing…' : 'Import from Apple Health'}
-          </ThemedText>
+      <View style={styles.actions}>
+        <Pressable style={[styles.button, styles.actionButton]} onPress={loadHistory} disabled={isLoading}>
+          <ThemedText type="default" style={styles.buttonText}>Refresh</ThemedText>
         </Pressable>
-      )}
-      {importMessage && <ThemedText type="default">{importMessage}</ThemedText>}
+        {Platform.OS === 'ios' && (
+          <Pressable style={[styles.button, styles.actionButton]} onPress={importFromHealth} disabled={isImporting}>
+            {isImporting ? (
+              <ActivityIndicator color={Palette.primary} />
+            ) : (
+              <ThemedText type="default" style={styles.buttonText}>Import from Health</ThemedText>
+            )}
+          </Pressable>
+        )}
+      </View>
+      {importMessage && <ThemedText type="default" style={styles.muted}>{importMessage}</ThemedText>}
 
       {hasDemo && (
         <View style={styles.demoBanner}>
           <ThemedText type="defaultSemiBold" style={styles.demoText}>
             Demo data: these are sample swims, not yours.
           </ThemedText>
-          <Pressable onPress={toggleDemo}>
+          <Pressable onPress={toggleDemo} hitSlop={8}>
             <ThemedText type="defaultSemiBold" style={styles.demoText}>Remove</ThemedText>
           </Pressable>
         </View>
       )}
 
-      {isLoading ? (
-        <View style={styles.loadingState}>
-          <ActivityIndicator />
-          <ThemedText type="default">Loading sessions...</ThemedText>
+      {isLoading && sessions.length === 0 ? (
+        <View style={styles.centerState}>
+          <ActivityIndicator color={Palette.primary} />
+          <ThemedText type="default" style={styles.muted}>Loading your swims…</ThemedText>
         </View>
       ) : error ? (
-        <ThemedText type="default">{error}</ThemedText>
+        <View style={styles.centerState}>
+          <ThemedText type="defaultSemiBold">{error}</ThemedText>
+          <Pressable style={styles.button} onPress={loadHistory}>
+            <ThemedText type="default" style={styles.buttonText}>Try again</ThemedText>
+          </Pressable>
+        </View>
+      ) : sessions.length === 0 ? (
+        <View style={[styles.card, styles.centerState]}>
+          <ThemedText type="subtitle">No swims yet</ThemedText>
+          <ThemedText type="default" style={[styles.muted, styles.centerText]}>
+            {Platform.OS === 'ios'
+              ? 'Import your Apple Watch swims, record one on the Session tab, or look around with sample data. Everything stays on this phone, no account needed.'
+              : 'Record a swim on the Session tab, or look around with sample data. Everything stays on this phone, no account needed.'}
+          </ThemedText>
+          <Pressable style={[styles.button, styles.fullWidth]} onPress={toggleDemo}>
+            <ThemedText type="default" style={styles.buttonText}>Explore with demo swims</ThemedText>
+          </Pressable>
+        </View>
       ) : (
         <>
-          <ThemedView style={styles.card}>
-            <ThemedText type="subtitle">Summary</ThemedText>
-            <ThemedText type="default">Total Sessions: {analytics?.totalSessions || 0}</ThemedText>
-            <ThemedText type="default">Total Strokes: {analytics?.totalStrokes || 0}</ThemedText>
-            <ThemedText type="default">
-              Avg Efficiency: {(analytics?.avgEfficiency || 0).toFixed(2)}
-            </ThemedText>
-            <ThemedText type="default">
-              Best Efficiency: {(analytics?.bestEfficiency || 0).toFixed(2)}
-            </ThemedText>
-          </ThemedView>
+          <View style={styles.statsRow}>
+            <Stat label="Swims" value={String(analytics?.totalSessions || 0)} />
+            <Stat label="Strokes" value={String(analytics?.totalStrokes || 0)} />
+            <Stat label="Avg eff." value={analytics?.avgEfficiency ? `${analytics.avgEfficiency.toFixed(1)}%` : '--'} />
+            <Stat label="Best eff." value={analytics?.bestEfficiency ? `${analytics.bestEfficiency.toFixed(1)}%` : '--'} />
+          </View>
 
-          <ThemedView style={styles.card}>
-            <ThemedText type="subtitle">Recent Sessions</ThemedText>
-            {sessions.length === 0 ? (
-              <>
-                <ThemedText type="default">No swims yet. Record one on the Session tab. It is saved on this phone, no account needed.</ThemedText>
-                <Pressable style={styles.refreshButton} onPress={toggleDemo}>
-                  <ThemedText type="default" style={styles.refreshText}>Explore with demo swims</ThemedText>
-                </Pressable>
-              </>
-            ) : (
-              sessions.map((session) => (
+          <View style={styles.card}>
+            <ThemedText type="subtitle">Recent swims</ThemedText>
+            {sessions.map((session, i) => {
+              const row = buildSessionRow(session);
+              return (
                 <Pressable
                   key={session._id}
-                  style={({ pressed }) => [styles.sessionRow, pressed && styles.sessionRowPressed]}
+                  style={({ pressed }) => [styles.sessionRow, i > 0 && styles.rowDivider, pressed && styles.sessionRowPressed]}
                   onPress={() =>
                     router.push({
                       pathname: '/session/[id]',
@@ -157,82 +170,72 @@ export default function HistoryScreen() {
                     })
                   }
                 >
-                  <View>
-                    <ThemedText type="default">
-                      {new Date(session.startTime).toLocaleDateString()}
-                    </ThemedText>
-                    <ThemedText type="default">
-                      {session.demo ? 'Demo · ' : session.source === 'appleHealth' ? 'Apple Watch · ' : ''}
-                      {session.metrics?.distanceMeters ? `${Math.round(session.metrics.distanceMeters)} m · ` : ''}
-                      {session.summary?.totalStrokes || 0} strokes
-                    </ThemedText>
+                  <View style={styles.rowText}>
+                    <ThemedText type="defaultSemiBold">{row.date}</ThemedText>
+                    <ThemedText type="default" style={styles.muted}>{row.detail}</ThemedText>
                   </View>
                   <View style={styles.sessionRowRight}>
-                    <ThemedText type="default">
-                      {session.efficiency?.score ? `${session.efficiency.score.toFixed(1)}%` : '--'}
-                    </ThemedText>
+                    <ThemedText type="defaultSemiBold" style={styles.efficiency}>{row.efficiency}</ThemedText>
                     <ThemedText type="default" style={styles.chevron}>›</ThemedText>
                   </View>
                 </Pressable>
-              ))
-            )}
-          </ThemedView>
+              );
+            })}
+          </View>
         </>
       )}
-    </ThemedView>
+    </ScrollView>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.stat}>
+      <ThemedText type="defaultSemiBold" style={styles.statValue}>{value}</ThemedText>
+      <ThemedText type="default" style={styles.statLabel}>{label}</ThemedText>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  container: { padding: Spacing.lg, gap: Spacing.lg },
+  header: { gap: Spacing.xs },
+  muted: { color: Palette.muted },
+  centerText: { textAlign: 'center' },
+  actions: { flexDirection: 'row', gap: Spacing.sm },
+  actionButton: { flex: 1 },
+  fullWidth: { alignSelf: 'stretch' },
+  button: {
+    minHeight: 44,
+    paddingHorizontal: Spacing.lg,
+    borderRadius: Radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Palette.primarySoft,
+  },
+  buttonText: { color: Palette.primary, fontWeight: '600' },
   demoBanner: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    padding: 10, borderRadius: 10, backgroundColor: '#F59E0B',
+    padding: Spacing.md, borderRadius: Radius.sm, backgroundColor: Palette.warning,
   },
-  demoText: { color: '#111', fontSize: 13 },
-  container: {
-    flex: 1,
-    padding: 16,
-    gap: 16,
+  demoText: { color: Palette.onWarning, fontSize: 13 },
+  centerState: { gap: Spacing.md, alignItems: 'center', paddingVertical: Spacing.xl },
+  card: { padding: Spacing.lg, borderRadius: Radius.md, gap: Spacing.xs, backgroundColor: Palette.surface },
+  statsRow: { flexDirection: 'row', gap: Spacing.sm },
+  stat: {
+    flex: 1, paddingVertical: Spacing.md, borderRadius: Radius.sm,
+    alignItems: 'center', backgroundColor: Palette.surface,
   },
-  header: {
-    gap: 8,
-  },
-  refreshButton: {
-    paddingVertical: 10,
-    borderRadius: 10,
-    alignItems: 'center',
-    backgroundColor: 'rgba(25, 118, 210, 0.12)',
-  },
-  refreshText: {
-    color: '#1976D2',
-    fontWeight: '600',
-  },
-  loadingState: {
-    gap: 8,
-    alignItems: 'center',
-  },
-  card: {
-    padding: 16,
-    borderRadius: 16,
-    gap: 8,
-    backgroundColor: 'rgba(25, 118, 210, 0.08)',
-  },
+  statValue: { fontSize: 18 },
+  statLabel: { fontSize: 12, color: Palette.muted },
   sessionRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 10,
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    paddingVertical: Spacing.md,
   },
-  sessionRowPressed: {
-    opacity: 0.5,
-  },
-  sessionRowRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  chevron: {
-    fontSize: 22,
-    opacity: 0.4,
-  },
+  rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Palette.divider },
+  rowText: { flex: 1, gap: 2 },
+  sessionRowPressed: { opacity: 0.5 },
+  sessionRowRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  efficiency: { color: Palette.success },
+  chevron: { fontSize: 22, opacity: 0.4 },
 });
