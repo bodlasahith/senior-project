@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { buildSummaryCard, formatDuration, formatPace } from './summaryCard.ts';
+import { buildSummaryCard, formatDuration, formatPace, formatPaceClock } from './summaryCard.ts';
 
 test('formatDuration handles minutes and hours', () => {
   assert.equal(formatDuration(65), '1:05');
@@ -40,4 +40,14 @@ test('buildSummaryCard leaves missing numbers null', () => {
   assert.equal(card.efficiency, null);
   assert.equal(card.fix, null);
   assert.equal(card.demo, true);
+});
+
+test('formatPaceClock rounds before splitting minutes and seconds', () => {
+  assert.equal(formatPaceClock(119.6), '2:00');
+  assert.equal(formatPaceClock(95.2), '1:35');
+});
+
+test('formatDuration handles fractional and hour-long swims', () => {
+  assert.equal(formatDuration(1834.7), '30:35');
+  assert.equal(formatDuration(4500), '1:15:00');
 });

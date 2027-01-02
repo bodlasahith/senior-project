@@ -2,23 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import * as Sharing from 'expo-sharing';
 import { captureRef } from 'react-native-view-shot';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
 import { SwimSummaryCard } from '@/components/swim-summary-card';
 import { ThemedView } from '@/components/themed-view';
+import { Palette, Radius, Spacing, StrokeColors } from '@/constants/design';
 import { sessionAPI } from '@/services/api';
 import { getSession as getLocalSession } from '@/services/sessionStore';
-import { buildSummaryCard } from '@/services/summary/summaryCard';
+import { buildSummaryCard, formatDuration, formatPaceClock } from '@/services/summary/summaryCard';
 
 const STROKE_TYPES = ['Freestyle', 'Backstroke', 'Breaststroke', 'Butterfly', 'Front Crawl'];
-const STROKE_COLORS: Record<string, string> = {
-  Freestyle: '#1976D2',
-  Backstroke: '#10B981',
-  Breaststroke: '#F59E0B',
-  Butterfly: '#EF4444',
-  'Front Crawl': '#6366F1',
-};
 
 export default function SessionDetailScreen() {
   const { id, data } = useLocalSearchParams<{ id: string; data?: string }>();
@@ -83,8 +77,8 @@ export default function SessionDetailScreen() {
   if (isLoading) {
     return (
       <ThemedView style={styles.centered}>
-        <ActivityIndicator />
-        <ThemedText type="default">Loading session…</ThemedText>
+        <ActivityIndicator color={Palette.primary} />
+        <ThemedText type="default" style={styles.subtle}>Loading swim…</ThemedText>
       </ThemedView>
     );
   }
@@ -92,7 +86,13 @@ export default function SessionDetailScreen() {
   if (error || !session) {
     return (
       <ThemedView style={styles.centered}>
-        <ThemedText type="default">{error || 'Session not found.'}</ThemedText>
+        <ThemedText type="subtitle">Swim not found</ThemedText>
+        <ThemedText type="default" style={[styles.subtle, styles.centerText]}>
+          {error || 'This swim may have been deleted, or removed from Apple Health.'}
+        </ThemedText>
+        <Pressable style={styles.button} onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/history'))}>
+          <ThemedText type="defaultSemiBold" style={styles.buttonText}>Back to History</ThemedText>
+        </Pressable>
       </ThemedView>
     );
   }
@@ -107,14 +107,14 @@ export default function SessionDetailScreen() {
     .filter((s) => s.count > 0)
     .sort((a, b) => b.count - a.count);
   const maxCount = breakdown.reduce((m, s) => Math.max(m, s.count), 0) || 1;
+  const breakdownTotal = breakdown.reduce((sum, s) => sum + s.count, 0) || 1;
 
   const startDate = session.startTime ? new Date(session.startTime) : null;
   const durationSec = session.duration || 0;
-  const durationLabel = `${Math.floor(durationSec / 60)}:${String(durationSec % 60).padStart(2, '0')}`;
+  const durationLabel = formatDuration(durationSec);
   const hasEfficiency = typeof efficiency.score === 'number' && efficiency.level !== 'no_data';
   const metrics = session.metrics || null;
   const isHealth = session.source === 'appleHealth';
-  const formatPace = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
 
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
@@ -146,8 +146,8 @@ export default function SessionDetailScreen() {
               dateLabel={startDate ? startDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : null}
             />
           </View>
-          <Pressable style={styles.shareButton} onPress={shareCard}>
-            <ThemedText type="defaultSemiBold" style={styles.shareText}>Share swim</ThemedText>
+          <Pressable style={styles.button} onPress={shareCard}>
+            <ThemedText type="defaultSemiBold" style={styles.buttonText}>Share swim</ThemedText>
           </Pressable>
           {shareError ? <ThemedText type="default" style={styles.subtle}>{shareError}</ThemedText> : null}
         </>
@@ -179,7 +179,7 @@ export default function SessionDetailScreen() {
         <ThemedView style={styles.card}>
           <ThemedText type="subtitle">Swim</ThemedText>
           <View style={styles.statsRow}>
-            <Stat label="Pace /100 m" value={metrics.pacePer100mSec ? formatPace(metrics.pacePer100mSec) : '—'} />
+            <Stat label="Pace /100 m" value={metrics.pacePer100mSec ? formatPaceClock(metrics.pacePer100mSec) : '—'} />
             <Stat label="SWOLF" value={metrics.avgSwolf != null ? String(Math.round(metrics.avgSwolf)) : '—'} />
             <Stat label="Strokes/min" value={metrics.strokeRate != null ? String(Math.round(metrics.strokeRate)) : '—'} />
           </View>
@@ -216,14 +216,14 @@ export default function SessionDetailScreen() {
               <View style={styles.breakdownLabelRow}>
                 <ThemedText type="default">{s.type}</ThemedText>
                 <ThemedText type="defaultSemiBold">
-                  {s.count} · {Math.round((s.count / totalStrokes) * 100)}%
+                  {s.count} · {Math.round((s.count / breakdownTotal) * 100)}%
                 </ThemedText>
               </View>
               <View style={styles.barTrack}>
                 <View
                   style={[
                     styles.barFill,
-                    { width: `${(s.count / maxCount) * 100}%`, backgroundColor: STROKE_COLORS[s.type] || '#1976D2' },
+                    { width: `${(s.count / maxCount) * 100}%`, backgroundColor: StrokeColors[s.type] || Palette.primary },
                   ]}
                 />
               </View>
@@ -239,7 +239,7 @@ export default function SessionDetailScreen() {
           <>
             <View style={styles.effRow}>
               <ThemedText type="title" style={styles.effScore}>
-                {Number(efficiency.score).toFixed(2)}%
+                {Number(efficiency.score).toFixed(1)}%
               </ThemedText>
               {efficiency.level ? (
                 <ThemedText type="defaultSemiBold" style={styles.effLevel}>{String(efficiency.level)}</ThemedText>
@@ -278,34 +278,38 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  demoBanner: { padding: 10, borderRadius: 10, backgroundColor: '#F59E0B' },
-  demoText: { color: '#111', fontSize: 13 },
-  shareButton: { paddingVertical: 12, borderRadius: 12, alignItems: 'center', backgroundColor: 'rgba(25, 118, 210, 0.12)' },
-  shareText: { color: '#1976D2' },
+  demoBanner: { padding: Spacing.md, borderRadius: Radius.sm, backgroundColor: Palette.warning },
+  demoText: { color: Palette.onWarning, fontSize: 13 },
+  button: {
+    minHeight: 44, paddingHorizontal: Spacing.lg, borderRadius: Radius.sm,
+    alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch', backgroundColor: Palette.primarySoft,
+  },
+  buttonText: { color: Palette.primary },
   scroll: { flex: 1 },
-  content: { padding: 16, gap: 14, paddingBottom: 40 },
-  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24 },
-  headerBlock: { gap: 4 },
-  subtle: { opacity: 0.7 },
+  content: { padding: Spacing.lg, gap: Spacing.md, paddingBottom: 40 },
+  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.md, padding: Spacing.xl },
+  centerText: { textAlign: 'center' },
+  headerBlock: { gap: Spacing.xs },
+  subtle: { color: Palette.muted },
 
-  card: { padding: 16, borderRadius: 16, gap: 12, backgroundColor: 'rgba(25, 118, 210, 0.08)' },
+  card: { padding: Spacing.lg, borderRadius: Radius.md, gap: Spacing.md, backgroundColor: Palette.surface },
   statsRow: { flexDirection: 'row', justifyContent: 'space-around' },
   stat: { alignItems: 'center', gap: 2 },
   statValue: { fontSize: 24, fontWeight: '700' },
-  statLabel: { fontSize: 11, opacity: 0.7 },
+  statLabel: { fontSize: 11, color: Palette.muted },
 
   breakdownRow: { gap: 6 },
   breakdownLabelRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  barTrack: { height: 8, borderRadius: 4, backgroundColor: 'rgba(120, 120, 120, 0.15)', overflow: 'hidden' },
+  barTrack: { height: 8, borderRadius: 4, backgroundColor: Palette.track, overflow: 'hidden' },
   barFill: { height: '100%', borderRadius: 4 },
 
   efficiencyCard: {
-    padding: 16, borderRadius: 16, gap: 10,
-    backgroundColor: 'rgba(16, 185, 129, 0.08)',
-    borderWidth: 1, borderColor: 'rgba(16, 185, 129, 0.25)',
+    padding: Spacing.lg, borderRadius: Radius.md, gap: 10,
+    backgroundColor: Palette.successSoft,
+    borderWidth: 1, borderColor: Palette.successBorder,
   },
-  effRow: { flexDirection: 'row', alignItems: 'baseline', gap: 12 },
-  effScore: { fontSize: 34, color: '#10B981', fontWeight: '800' },
+  effRow: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.md },
+  effScore: { fontSize: 34, color: Palette.success, fontWeight: '800' },
   effLevel: { textTransform: 'capitalize', fontSize: 14 },
   feedback: { lineHeight: 20 },
 });

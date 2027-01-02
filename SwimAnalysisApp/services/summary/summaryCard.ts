@@ -31,9 +31,14 @@ export function formatDuration(totalSeconds: number): string {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
 }
 
-export function formatPace(secPer100m: number): string {
+/** Seconds per 100 m as "m:ss" (rounds first so 59.6 s reads 1:00, not 0:60). */
+export function formatPaceClock(secPer100m: number): string {
   const s = Math.round(secPer100m);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} /100 m`;
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+export function formatPace(secPer100m: number): string {
+  return `${formatPaceClock(secPer100m)} /100 m`;
 }
 
 export function buildSummaryCard(session: SummaryCardSession): SummaryCard {
