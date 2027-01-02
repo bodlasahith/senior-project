@@ -15,6 +15,18 @@ export const Palette = {
   onWarning: '#111',
   muted: 'rgba(127, 127, 127, 0.9)',
   divider: 'rgba(127, 127, 127, 0.2)',
+  track: 'rgba(120, 120, 120, 0.15)',
+  successSoft: 'rgba(16, 185, 129, 0.08)',
+  successBorder: 'rgba(16, 185, 129, 0.25)',
+};
+
+/** One color per stroke type, shared by charts and breakdown bars. */
+export const StrokeColors: Record<string, string> = {
+  Freestyle: Palette.primary,
+  Backstroke: Palette.success,
+  Breaststroke: Palette.warning,
+  Butterfly: Palette.danger,
+  'Front Crawl': '#6366F1',
 };
 
 export const Spacing = {
